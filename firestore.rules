@@ -1,0 +1,348 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unspecified paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'hussainlibra68@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdminEmail() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidRole(role) {
+      return role in ['PENDING', 'OPHTHALMOLOGIST', 'OPTOMETRIST', 'SPECIALIST', 'DISTRIBUTOR', 'LAB_TECH', 'ADMIN'];
+    }
+
+    function isValidAccountStatus(status) {
+      return status in ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'];
+    }
+
+    function isValidProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             data.role is string && isValidRole(data.role) &&
+             data.status is string && isValidAccountStatus(data.status) &&
+             data.workplaceName is string && data.workplaceName.size() >= 2 && data.workplaceName.size() <= 120 &&
+             data.twoFactorEnabled is bool &&
+             (!('licenseNumber' in data) || (data.licenseNumber is string && data.licenseNumber.size() <= 60)) &&
+             (!('workplaceCity' in data) || (data.workplaceCity is string && data.workplaceCity.size() <= 80)) &&
+             (!('distributorCode' in data) || (data.distributorCode is string && data.distributorCode.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInviteCode(data) {
+      return data.code is string && data.code.size() >= 4 && data.code.size() <= 40 &&
+             data.distributorName is string && data.distributorName.size() >= 2 && data.distributorName.size() <= 120 &&
+             data.assignedRole is string && data.assignedRole in ['OPHTHALMOLOGIST', 'OPTOMETRIST', 'SPECIALIST', 'DISTRIBUTOR', 'LAB_TECH'] &&
+             data.active is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidProduct(data) {
+      return data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.series is string && data.series.size() >= 2 && data.series.size() <= 80 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 1500 &&
+             data.indices is list && data.indices.size() >= 1 && data.indices.size() <= 10 && data.indices[0] is string &&
+             data.material is string && data.material.size() >= 2 && data.material.size() <= 80 &&
+             data.abbeValue is number && data.abbeValue >= 15 && data.abbeValue <= 70 &&
+             data.designType is string && data.designType.size() >= 2 && data.designType.size() <= 80 &&
+             data.coatings is string && data.coatings.size() >= 2 && data.coatings.size() <= 500 &&
+             data.recommendedApplications is string && data.recommendedApplications.size() >= 2 && data.recommendedApplications.size() <= 500 &&
+             data.fittingNotes is string && data.fittingNotes.size() >= 2 && data.fittingNotes.size() <= 500 &&
+             data.verificationSource is string && data.verificationSource.size() >= 2 && data.verificationSource.size() <= 200 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPatient(data, userId) {
+      return data.userId == userId &&
+             data.patientCode is string && data.patientCode.size() >= 3 && data.patientCode.size() <= 32 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             data.ageYears is int && data.ageYears >= 1 && data.ageYears <= 120 &&
+             data.consentSigned is bool &&
+             data.odSphere is number && data.odSphere >= -25.0 && data.odSphere <= 25.0 &&
+             data.odCylinder is number && data.odCylinder >= -12.0 && data.odCylinder <= 12.0 &&
+             data.odAxis is int && data.odAxis >= 0 && data.odAxis <= 180 &&
+             data.odAdd is number && data.odAdd >= 0.0 && data.odAdd <= 6.0 &&
+             data.osSphere is number && data.osSphere >= -25.0 && data.osSphere <= 25.0 &&
+             data.osCylinder is number && data.osCylinder >= -12.0 && data.osCylinder <= 12.0 &&
+             data.osAxis is int && data.osAxis >= 0 && data.osAxis <= 180 &&
+             data.osAdd is number && data.osAdd >= 0.0 && data.osAdd <= 6.0 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMeasurement(data, userId) {
+      return data.userId == userId &&
+             data.patientId is string && data.patientId.size() <= 128 &&
+             data.patientCode is string && data.patientCode.size() >= 1 && data.patientCode.size() <= 32 &&
+             data.measurementMode in ['DISTANCE', 'NEAR', 'CALIBRATED_REFERENCE'] &&
+             data.binocularIpdMm is number && data.binocularIpdMm >= 40.0 && data.binocularIpdMm <= 90.0 &&
+             data.rightMonoIpdMm is number && data.rightMonoIpdMm >= 20.0 && data.rightMonoIpdMm <= 45.0 &&
+             data.leftMonoIpdMm is number && data.leftMonoIpdMm >= 20.0 && data.leftMonoIpdMm <= 45.0 &&
+             data.rightPupilDiameterMm is number && data.rightPupilDiameterMm >= 1.5 && data.rightPupilDiameterMm <= 10.0 &&
+             data.leftPupilDiameterMm is number && data.leftPupilDiameterMm >= 1.5 && data.leftPupilDiameterMm <= 10.0 &&
+             data.rightVisibleIrisMm is number && data.rightVisibleIrisMm >= 8.0 && data.rightVisibleIrisMm <= 15.0 &&
+             data.leftVisibleIrisMm is number && data.leftVisibleIrisMm >= 8.0 && data.leftVisibleIrisMm <= 15.0 &&
+             data.lightingLuxLevel in ['PHOTOPIC', 'MESOPIC', 'SCOTOPIC'] &&
+             data.focusSharpnessScore is number && data.focusSharpnessScore >= 0.0 && data.focusSharpnessScore <= 100.0 &&
+             data.confidenceScore is number && data.confidenceScore >= 0.0 && data.confidenceScore <= 100.0 &&
+             data.calibrationSource in ['CARD_REF_85_6MM', 'DEVICE_PROFILE', 'UNCALIBRATED_ESTIMATE'] &&
+             data.verifiedByClinician is bool &&
+             data.fittingHeightMm is number && data.fittingHeightMm >= 0.0 && data.fittingHeightMm <= 45.0 &&
+             (!('clinicalNote' in data) || (data.clinicalNote is string && data.clinicalNote.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMyopiaLog(data, userId) {
+      return data.userId == userId &&
+             data.patientId is string && data.patientId.size() >= 1 && data.patientId.size() <= 128 &&
+             data.patientCode is string && data.patientCode.size() >= 1 && data.patientCode.size() <= 32 &&
+             data.odSphericalEq is number && data.odSphericalEq >= -25.0 && data.odSphericalEq <= 25.0 &&
+             data.osSphericalEq is number && data.osSphericalEq >= -25.0 && data.osSphericalEq <= 25.0 &&
+             (!('odAxialLengthMm' in data) || (data.odAxialLengthMm is number && data.odAxialLengthMm >= 18.0 && data.odAxialLengthMm <= 36.0)) &&
+             (!('osAxialLengthMm' in data) || (data.osAxialLengthMm is number && data.osAxialLengthMm >= 18.0 && data.osAxialLengthMm <= 36.0)) &&
+             data.followUpMonths is int && data.followUpMonths >= 1 && data.followUpMonths <= 24 &&
+             (!('clinicalNote' in data) || (data.clinicalNote is string && data.clinicalNote.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['PENDING', 'PROCESSING', 'COMPLETED', 'DELIVERED', 'CANCELLED'];
+    }
+
+    function isValidLensOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.clinicianName is string && data.clinicianName.size() >= 2 && data.clinicianName.size() <= 80 &&
+             data.distributorId is string && data.distributorId.size() >= 2 && data.distributorId.size() <= 128 &&
+             data.patientCode is string && data.patientCode.size() >= 2 && data.patientCode.size() <= 32 &&
+             data.productSku is string && data.productSku.size() >= 2 && data.productSku.size() <= 40 &&
+             data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 120 &&
+             data.selectedIndex is string && data.selectedIndex.size() >= 2 && data.selectedIndex.size() <= 16 &&
+             data.coating is string && data.coating.size() >= 2 && data.coating.size() <= 120 &&
+             data.odRxSummary is string && data.odRxSummary.size() >= 2 && data.odRxSummary.size() <= 80 &&
+             data.osRxSummary is string && data.osRxSummary.size() >= 2 && data.osRxSummary.size() <= 80 &&
+             data.rightMonoPdMm is number && data.rightMonoPdMm >= 20.0 && data.rightMonoPdMm <= 45.0 &&
+             data.leftMonoPdMm is number && data.leftMonoPdMm >= 20.0 && data.leftMonoPdMm <= 45.0 &&
+             data.fittingHeightMm is number && data.fittingHeightMm >= 8.0 && data.fittingHeightMm <= 40.0 &&
+             data.frameDimensions is string && data.frameDimensions.size() >= 2 && data.frameDimensions.size() <= 80 &&
+             data.status is string && isValidOrderStatus(data.status) &&
+             (!('trackingNote' in data) || (data.trackingNote is string && data.trackingNote.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.actorEmail is string && data.actorEmail.size() <= 160 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.resourceType is string && data.resourceType.size() >= 2 && data.resourceType.size() <= 60 &&
+             data.details is string && data.details.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isBootstrappedAdminEmail();
+      allow create, update, delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /inviteCodes/{codeId} {
+      // Any signed-in applicant can validate a specific invite code by ID, without listing all codes
+      allow get: if isSignedIn() && isValidId(codeId);
+      allow list: if isBootstrappedAdminEmail();
+      allow create, update: if isAdmin() && isValidId(codeId) && isValidInviteCode(incoming());
+      allow delete: if isAdmin() && isValidId(codeId);
+    }
+
+    match /products/{productId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdminEmail();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'fullName', 'role', 'status', 'workplaceName', 'twoFactorEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'fullName', 'role', 'status', 'licenseNumber', 'workplaceName', 'workplaceCity', 'distributorCode', 'twoFactorEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidProfile(incoming()) &&
+                       (
+                         (isBootstrappedAdminEmail() && incoming().role == 'ADMIN' && incoming().status == 'APPROVED') ||
+                         (incoming().role == 'PENDING' && incoming().status == 'PENDING')
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'workplaceName', 'workplaceCity', 'licenseNumber', 'distributorCode', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                          incoming().role == existing().role &&
+                          incoming().status == existing().status &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'licenseNumber', 'workplaceName', 'workplaceCity', 'distributorCode', 'twoFactorEnabled', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Clinician-owned patients subcollection
+      match /patients/{patientId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(patientId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(patientId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'patientCode', 'fullName', 'ageYears', 'consentSigned', 'odSphere', 'odCylinder', 'odAxis', 'odAdd', 'osSphere', 'osCylinder', 'osAxis', 'osAdd', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'patientCode', 'fullName', 'ageYears', 'consentSigned', 'odSphere', 'odCylinder', 'odAxis', 'odAdd', 'osSphere', 'osCylinder', 'osAxis', 'osAdd', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidPatient(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(patientId) &&
+                         isOwner(userId) &&
+                         isValidPatient(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['patientCode', 'fullName', 'ageYears', 'consentSigned', 'odSphere', 'odCylinder', 'odAxis', 'odAdd', 'osSphere', 'osCylinder', 'osAxis', 'osAdd', 'notes', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(patientId) && isOwner(userId);
+      }
+
+      // Clinician-owned eye measurements subcollection
+      match /measurements/{measurementId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(measurementId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(measurementId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'patientId', 'patientCode', 'measurementMode', 'binocularIpdMm', 'rightMonoIpdMm', 'leftMonoIpdMm', 'rightPupilDiameterMm', 'leftPupilDiameterMm', 'rightVisibleIrisMm', 'leftVisibleIrisMm', 'lightingLuxLevel', 'focusSharpnessScore', 'confidenceScore', 'calibrationSource', 'verifiedByClinician', 'fittingHeightMm', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'patientId', 'patientCode', 'measurementMode', 'binocularIpdMm', 'rightMonoIpdMm', 'leftMonoIpdMm', 'rightPupilDiameterMm', 'leftPupilDiameterMm', 'rightVisibleIrisMm', 'leftVisibleIrisMm', 'lightingLuxLevel', 'focusSharpnessScore', 'confidenceScore', 'calibrationSource', 'verifiedByClinician', 'fittingHeightMm', 'clinicalNote', 'createdAt', 'updatedAt']) &&
+                         isValidMeasurement(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(measurementId) &&
+                         isOwner(userId) &&
+                         isValidMeasurement(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['verifiedByClinician', 'fittingHeightMm', 'clinicalNote', 'rightMonoIpdMm', 'leftMonoIpdMm', 'binocularIpdMm', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(measurementId) && isOwner(userId);
+      }
+
+      // Clinician-owned myopia progression logs
+      match /myopiaLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(logId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'patientId', 'patientCode', 'odSphericalEq', 'osSphericalEq', 'followUpMonths', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'patientId', 'patientCode', 'odSphericalEq', 'osSphericalEq', 'odAxialLengthMm', 'osAxialLengthMm', 'followUpMonths', 'clinicalNote', 'createdAt']) &&
+                         isValidMyopiaLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    (existing().userId == request.auth.uid || existing().distributorId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+                     (existing().userId == request.auth.uid || existing().distributorId == request.auth.uid || isBootstrappedAdminEmail());
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['userId', 'clinicianName', 'distributorId', 'patientCode', 'productSku', 'productName', 'selectedIndex', 'coating', 'odRxSummary', 'osRxSummary', 'rightMonoPdMm', 'leftMonoPdMm', 'fittingHeightMm', 'frameDimensions', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'clinicianName', 'distributorId', 'patientCode', 'productSku', 'productName', 'selectedIndex', 'coating', 'odRxSummary', 'osRxSummary', 'rightMonoPdMm', 'leftMonoPdMm', 'fittingHeightMm', 'frameDimensions', 'status', 'trackingNote', 'createdAt', 'updatedAt']) &&
+                       isValidLensOrder(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidLensOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trackingNote', 'distributorId', 'updatedAt'])) ||
+                         (existing().distributorId == request.auth.uid &&
+                          existing().status != 'DELIVERED' &&
+                          existing().status != 'CANCELLED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trackingNote', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'PENDING' &&
+                          incoming().status == 'CANCELLED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trackingNote', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll(['userId', 'actorEmail', 'action', 'resourceType', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'actorEmail', 'action', 'resourceType', 'details', 'createdAt']) &&
+                       isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

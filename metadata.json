@@ -1,0 +1,6 @@
+{
+  "name": "NexTel",
+  "description": "NEXVUE Optical Intelligence platform for eye measurements, lens recommendations, lens inspection, patient records, and digital ordering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

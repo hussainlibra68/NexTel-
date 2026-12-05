@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "ProfessionalProfile": {
+      "title": "ProfessionalProfile",
+      "description": "Verified optical professional, distributor, or administrator profile with workplace credentials and approval state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "fullName": { "type": "string", "description": "Clinician or distributor full name." },
+        "role": {
+          "type": "string",
+          "enum": ["PENDING", "OPHTHALMOLOGIST", "OPTOMETRIST", "SPECIALIST", "DISTRIBUTOR", "LAB_TECH", "ADMIN"],
+          "description": "Assigned role-based access control role."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"],
+          "description": "Account verification and approval status."
+        },
+        "licenseNumber": { "type": "string", "description": "Professional registration or optical license identifier." },
+        "workplaceName": { "type": "string", "description": "Clinic, hospital, optical practice, or distributor name." },
+        "workplaceCity": { "type": "string", "description": "City and country of practice." },
+        "distributorCode": { "type": "string", "description": "Authorized distributor invitation code used during onboarding." },
+        "twoFactorEnabled": { "type": "boolean", "description": "Whether two-factor verification preference is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of profile creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last profile update." }
+      },
+      "required": ["userId", "email", "fullName", "role", "status", "workplaceName", "twoFactorEnabled", "createdAt", "updatedAt"]
+    },
+    "DistributorInviteCode": {
+      "title": "DistributorInviteCode",
+      "description": "Invitation code issued by Nexvue administrators for onboarding verified practices and distributors.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "distributorName": { "type": "string" },
+        "assignedRole": { "type": "string", "enum": ["OPHTHALMOLOGIST", "OPTOMETRIST", "SPECIALIST", "DISTRIBUTOR", "LAB_TECH"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "distributorName", "assignedRole", "active", "createdBy", "createdAt"]
+    },
+    "NexvueProduct": {
+      "title": "NexvueProduct",
+      "description": "Official Nexvue ophthalmic lens product specification and catalog record.",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string" },
+        "name": { "type": "string" },
+        "series": { "type": "string" },
+        "description": { "type": "string" },
+        "indices": { "type": "array" },
+        "material": { "type": "string" },
+        "abbeValue": { "type": "number" },
+        "designType": { "type": "string" },
+        "coatings": { "type": "string" },
+        "recommendedApplications": { "type": "string" },
+        "fittingNotes": { "type": "string" },
+        "verificationSource": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sku", "name", "series", "description", "indices", "material", "abbeValue", "designType", "coatings", "recommendedApplications", "fittingNotes", "verificationSource", "updatedAt"]
+    },
+    "PatientRecord": {
+      "title": "PatientRecord",
+      "description": "Clinician-owned patient record with prescription values and consent attestation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "patientCode": { "type": "string" },
+        "fullName": { "type": "string" },
+        "ageYears": { "type": "integer" },
+        "consentSigned": { "type": "boolean" },
+        "odSphere": { "type": "number" },
+        "odCylinder": { "type": "number" },
+        "odAxis": { "type": "integer" },
+        "odAdd": { "type": "number" },
+        "osSphere": { "type": "number" },
+        "osCylinder": { "type": "number" },
+        "osAxis": { "type": "integer" },
+        "osAdd": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "patientCode", "fullName", "ageYears", "consentSigned", "odSphere", "odCylinder", "odAxis", "odAdd", "osSphere", "osCylinder", "osAxis", "osAdd", "createdAt", "updatedAt"]
+    },
+    "EyeMeasurementRecord": {
+      "title": "EyeMeasurementRecord",
+      "description": "Camera-assisted optical measurement session with calibration metadata, confidence score, and clinician verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientCode": { "type": "string" },
+        "measurementMode": { "type": "string", "enum": ["DISTANCE", "NEAR", "CALIBRATED_REFERENCE"] },
+        "binocularIpdMm": { "type": "number" },
+        "rightMonoIpdMm": { "type": "number" },
+        "leftMonoIpdMm": { "type": "number" },
+        "rightPupilDiameterMm": { "type": "number" },
+        "leftPupilDiameterMm": { "type": "number" },
+        "rightVisibleIrisMm": { "type": "number" },
+        "leftVisibleIrisMm": { "type": "number" },
+        "lightingLuxLevel": { "type": "string", "enum": ["PHOTOPIC", "MESOPIC", "SCOTOPIC"] },
+        "focusSharpnessScore": { "type": "number" },
+        "confidenceScore": { "type": "number" },
+        "calibrationSource": { "type": "string", "enum": ["CARD_REF_85_6MM", "DEVICE_PROFILE", "UNCALIBRATED_ESTIMATE"] },
+        "verifiedByClinician": { "type": "boolean" },
+        "fittingHeightMm": { "type": "number" },
+        "clinicalNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "patientId", "patientCode", "measurementMode", "binocularIpdMm", "rightMonoIpdMm", "leftMonoIpdMm", "rightPupilDiameterMm", "leftPupilDiameterMm", "rightVisibleIrisMm", "leftVisibleIrisMm", "lightingLuxLevel", "focusSharpnessScore", "confidenceScore", "calibrationSource", "verifiedByClinician", "fittingHeightMm", "createdAt", "updatedAt"]
+    },
+    "MyopiaProgressionRecord": {
+      "title": "MyopiaProgressionRecord",
+      "description": "Longitudinal spherical equivalent and follow-up record for myopia progression tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientCode": { "type": "string" },
+        "odSphericalEq": { "type": "number" },
+        "osSphericalEq": { "type": "number" },
+        "odAxialLengthMm": { "type": "number" },
+        "osAxialLengthMm": { "type": "number" },
+        "followUpMonths": { "type": "integer" },
+        "clinicalNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "patientId", "patientCode", "odSphericalEq", "osSphericalEq", "followUpMonths", "createdAt"]
+    },
+    "LensOrder": {
+      "title": "LensOrder",
+      "description": "Digital ophthalmic lens order submitted by a verified professional to an authorized Nexvue distributor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clinicianName": { "type": "string" },
+        "distributorId": { "type": "string" },
+        "patientCode": { "type": "string" },
+        "productSku": { "type": "string" },
+        "productName": { "type": "string" },
+        "selectedIndex": { "type": "string" },
+        "coating": { "type": "string" },
+        "odRxSummary": { "type": "string" },
+        "osRxSummary": { "type": "string" },
+        "rightMonoPdMm": { "type": "number" },
+        "leftMonoPdMm": { "type": "number" },
+        "fittingHeightMm": { "type": "number" },
+        "frameDimensions": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PROCESSING", "COMPLETED", "DELIVERED", "CANCELLED"] },
+        "trackingNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "clinicianName", "distributorId", "patientCode", "productSku", "productName", "selectedIndex", "coating", "odRxSummary", "osRxSummary", "rightMonoPdMm", "leftMonoPdMm", "fittingHeightMm", "frameDimensions", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable compliance and activity audit log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "resourceType": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorEmail", "action", "resourceType", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/ProfessionalProfile" },
+      "description": "Verified optical professional and distributor profile documents."
+    },
+    "/inviteCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/DistributorInviteCode" },
+      "description": "Distributor invitation codes for gated professional onboarding."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/NexvueProduct" },
+      "description": "Official Nexvue ophthalmic lens portfolio specifications."
+    },
+    "/users/{userId}/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/PatientRecord" },
+      "description": "Clinician-isolated patient prescription and consent records."
+    },
+    "/users/{userId}/measurements/{measurementId}": {
+      "schema": { "$ref": "#/entities/EyeMeasurementRecord" },
+      "description": "Clinician-isolated eye measurement sessions."
+    },
+    "/users/{userId}/myopiaLogs/{logId}": {
+      "schema": { "$ref": "#/entities/MyopiaProgressionRecord" },
+      "description": "Clinician-isolated myopia progression tracking records."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/LensOrder" },
+      "description": "Digital lens orders accessible to the ordering clinician, assigned distributor, and admins."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Immutable security and clinical workflow audit trail."
+    }
+  }
+}
